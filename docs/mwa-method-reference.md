@@ -29,10 +29,13 @@ rather than the RN names, but the behavior matches:
 var options = new SolanaMobileWalletAdapterOptions
 {
     identityUri        = "https://yourgame.com/", // dapp identity URI
-    iconUri            = "/icon.png",             // relative to identityUri
+    iconUri            = "/icon.png",             // relative to identityUri, or a full URL on the same host
     name               = "My Game",
     keepConnectionAlive = true,                   // cache the auth token (default: true)
 };
+
+Wallets load the icon from `identityUri`'s host, so an `iconUri` on another host
+(a CDN, for example) throws an `ArgumentException` when you connect.
 
 // Via Web3 (uses the default PlayerPrefsAuthCache):
 var account = await Web3.Instance.LoginWalletAdapter();
