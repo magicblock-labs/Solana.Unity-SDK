@@ -18,8 +18,12 @@ namespace Solana.Unity.SDK
     [Serializable]
     public class SolanaMobileWalletAdapterOptions
     {
+        [Tooltip("Absolute URL of your app's website. Wallets show it on the connect screen.")]
         public string identityUri = "https://solana.unity-sdk.gg/";
+        [Tooltip("Path to your app icon, relative to identityUri, for example /favicon.ico. " +
+                 "A full URL works only if it is on the same host as identityUri.")]
         public string iconUri = "/favicon.ico";
+        [Tooltip("App name that wallets show on the connect screen.")]
         public string name = "Solana.Unity-SDK";
         public bool keepConnectionAlive = true;
 
