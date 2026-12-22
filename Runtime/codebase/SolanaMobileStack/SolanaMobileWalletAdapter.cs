@@ -22,6 +22,45 @@ namespace Solana.Unity.SDK
         public string iconUri = "/favicon.ico";
         public string name = "Solana.Unity-SDK";
         public bool keepConnectionAlive = true;
+
+        /// <summary>
+        /// Returns <see cref="iconUri"/> as the relative path that Mobile Wallet Adapter
+        /// expects. An absolute http(s) URL on the same host as <see cref="identityUri"/>
+        /// is turned into its path. An absolute URL on any other host throws, because
+        /// wallets resolve the icon against identityUri and would never load it.
+        /// </summary>
+        public Uri GetRelativeIconUri()
+        {
+            if (string.IsNullOrWhiteSpace(iconUri)) return null;
+            var icon = iconUri.Trim();
+
+            // Check the scheme too: Mono parses a rooted path like "/favicon.ico"
+            // as an absolute file:// URI.
+            if (Uri.TryCreate(icon, UriKind.Absolute, out var absoluteIcon) &&
+                (absoluteIcon.Scheme == Uri.UriSchemeHttp || absoluteIcon.Scheme == Uri.UriSchemeHttps))
+            {
+                if (Uri.TryCreate(identityUri, UriKind.Absolute, out var identity) &&
+                    Uri.Compare(absoluteIcon, identity, UriComponents.SchemeAndServer,
+                        UriFormat.SafeUnescaped, StringComparison.OrdinalIgnoreCase) == 0)
+                {
+                    return new Uri(absoluteIcon.PathAndQuery, UriKind.Relative);
+                }
+
+                throw new ArgumentException(
+                    $"iconUri '{iconUri}' must be a path relative to identityUri '{identityUri}', " +
+                    "for example \"/favicon.ico\". Wallets load the icon from identityUri's host, " +
+                    "so host the icon there or set identityUri to the site that serves it.",
+                    nameof(iconUri));
+            }
+
+            if (!Uri.TryCreate(icon, UriKind.Relative, out var relativeIcon))
+            {
+                throw new ArgumentException(
+                    $"iconUri '{iconUri}' is not a valid relative path, for example \"/favicon.ico\".",
+                    nameof(iconUri));
+            }
+            return relativeIcon;
+        }
     }
     
     
