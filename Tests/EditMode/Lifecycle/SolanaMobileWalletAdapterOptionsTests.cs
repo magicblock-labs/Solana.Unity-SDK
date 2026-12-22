@@ -67,6 +67,16 @@ namespace Solana.Unity.SDK.Tests.EditMode.Lifecycle
                 Options("http://mygame.example/icon.png").GetRelativeIconUri());
         }
 
+        [TestCase("https://mygame.example//cdn.example/icon.png")]
+        [TestCase("//cdn.example/icon.png")]
+        [TestCase("\\\\cdn.example/icon.png")]
+        [TestCase("/\\cdn.example/icon.png")]
+        public void GetRelativeIconUri_ThrowsForNetworkPathReference(string iconUri)
+        {
+            // Resolved against identityUri, "//host/path" points at another host.
+            Assert.Throws<ArgumentException>(() => Options(iconUri).GetRelativeIconUri());
+        }
+
         [Test]
         public void GetRelativeIconUri_ReturnsNullWhenEmpty()
         {

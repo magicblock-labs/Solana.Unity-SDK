@@ -38,23 +38,25 @@ namespace Solana.Unity.SDK
             if (string.IsNullOrWhiteSpace(iconUri)) return null;
             var icon = iconUri.Trim();
 
+            // "//host/path" is a network-path reference: resolved against identityUri,
+            // it points at another host. Browsers read "\" as "/" here too.
+            if (icon.Replace('\\', '/').StartsWith("//", StringComparison.Ordinal))
+                throw OtherHostIcon();
+
             // Check the scheme too: Mono parses a rooted path like "/favicon.ico"
             // as an absolute file:// URI.
             if (Uri.TryCreate(icon, UriKind.Absolute, out var absoluteIcon) &&
                 (absoluteIcon.Scheme == Uri.UriSchemeHttp || absoluteIcon.Scheme == Uri.UriSchemeHttps))
             {
-                if (Uri.TryCreate(identityUri, UriKind.Absolute, out var identity) &&
+                if (!absoluteIcon.PathAndQuery.StartsWith("//", StringComparison.Ordinal) &&
+                    Uri.TryCreate(identityUri, UriKind.Absolute, out var identity) &&
                     Uri.Compare(absoluteIcon, identity, UriComponents.SchemeAndServer,
                         UriFormat.SafeUnescaped, StringComparison.OrdinalIgnoreCase) == 0)
                 {
                     return new Uri(absoluteIcon.PathAndQuery, UriKind.Relative);
                 }
 
-                throw new ArgumentException(
-                    $"iconUri '{iconUri}' must be a path relative to identityUri '{identityUri}', " +
-                    "for example \"/favicon.ico\". Wallets load the icon from identityUri's host, " +
-                    "so host the icon there or set identityUri to the site that serves it.",
-                    nameof(iconUri));
+                throw OtherHostIcon();
             }
 
             if (!Uri.TryCreate(icon, UriKind.Relative, out var relativeIcon))
@@ -65,6 +67,13 @@ namespace Solana.Unity.SDK
             }
             return relativeIcon;
         }
+
+        private ArgumentException OtherHostIcon() =>
+            new ArgumentException(
+                $"iconUri '{iconUri}' must be a path relative to identityUri '{identityUri}', " +
+                "for example \"/favicon.ico\". Wallets load the icon from identityUri's host, " +
+                "so host the icon there or set identityUri to the site that serves it.",
+                nameof(iconUri));
     }
     
     
