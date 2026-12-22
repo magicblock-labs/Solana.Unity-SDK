@@ -34,8 +34,8 @@ var options = new SolanaMobileWalletAdapterOptions
     keepConnectionAlive = true,                   // cache the auth token (default: true)
 };
 
-Wallets load the icon from `identityUri`'s host, so an `iconUri` on another host
-(a CDN, for example) throws an `ArgumentException` when you connect.
+// Wallets load the icon from identityUri's host, so an iconUri on another host
+// (a CDN, for example) throws an ArgumentException when you connect.
 
 // Via Web3 (uses the default PlayerPrefsAuthCache):
 var account = await Web3.Instance.LoginWalletAdapter();
