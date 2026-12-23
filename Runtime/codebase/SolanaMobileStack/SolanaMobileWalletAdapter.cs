@@ -607,11 +607,12 @@ namespace Solana.Unity.SDK
             var cluster = RPCNameMap[(int)RpcCluster];
             var chain = ChainNameMap[(int)RpcCluster];
 
-            // Resolve the identity and icon before opening the wallet, so a bad value
-            // throws here instead of inside the association callback, and both come
-            // from the same read of the options.
+            // Resolve the identity, icon and name before opening the wallet, so a bad
+            // value throws here instead of inside the association callback, and all
+            // three come from the same read of the options.
             var identityUri = new Uri(_walletOptions.identityUri);
             var iconUri = _walletOptions.GetRelativeIconUri();
+            var name = _walletOptions.name;
             AuthorizationResult authorization = null;
             using (var scenario = await CreateTargetedScenario())
             {
@@ -622,7 +623,7 @@ namespace Solana.Unity.SDK
                         authorization = await client.Authorize(
                             identityUri,
                             iconUri,
-                            _walletOptions.name, cluster, chain, payload);
+                            name, cluster, chain, payload);
                     }
                 });
                 if (!result.WasSuccessful)
@@ -964,6 +965,7 @@ internal sealed class AuthorizeOperation
     private readonly SolanaMobileWalletAdapterOptions _opts;
     private readonly Uri _identityUri;
     private readonly Uri _iconUri;
+    private readonly string _name;
     private readonly string _cluster;
     private readonly string _chain;
 
@@ -974,6 +976,7 @@ internal sealed class AuthorizeOperation
         _opts = opts;
         _identityUri = new Uri(opts.identityUri);
         _iconUri = opts.GetRelativeIconUri();
+        _name = opts.name;
         _cluster = cluster;
         _chain = chain;
     }
@@ -987,7 +990,7 @@ internal sealed class AuthorizeOperation
                 Authorization = await client.Authorize(
                     _identityUri,
                     _iconUri,
-                    _opts.name,
+                    _name,
                     _cluster,
                     _chain);
             }
@@ -1000,6 +1003,7 @@ internal sealed class ReauthorizeOperation
     private readonly SolanaMobileWalletAdapterOptions _opts;
     private readonly Uri _identityUri;
     private readonly Uri _iconUri;
+    private readonly string _name;
     private readonly string _authToken;
     private readonly string _cluster;
     private readonly string _chain;
@@ -1011,6 +1015,7 @@ internal sealed class ReauthorizeOperation
         _opts = opts;
         _identityUri = new Uri(opts.identityUri);
         _iconUri = opts.GetRelativeIconUri();
+        _name = opts.name;
         _authToken = authToken;
         _cluster = cluster;
         _chain = chain;
@@ -1025,7 +1030,7 @@ internal sealed class ReauthorizeOperation
                 Authorization = await client.Reauthorize(
                     _identityUri,
                     _iconUri,
-                    _opts.name, _authToken, _cluster, _chain);
+                    _name, _authToken, _cluster, _chain);
             }
         };
     }
