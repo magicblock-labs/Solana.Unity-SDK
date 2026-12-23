@@ -18,10 +18,62 @@ namespace Solana.Unity.SDK
     [Serializable]
     public class SolanaMobileWalletAdapterOptions
     {
+        [Tooltip("Absolute URL of your app's website. Wallets show it on the connect screen.")]
         public string identityUri = "https://solana.unity-sdk.gg/";
+        [Tooltip("Path to your app icon, relative to identityUri, for example /favicon.ico. " +
+                 "A full URL works only if it is on the same host as identityUri.")]
         public string iconUri = "/favicon.ico";
+        [Tooltip("App name that wallets show on the connect screen.")]
         public string name = "Solana.Unity-SDK";
         public bool keepConnectionAlive = true;
+
+        /// <summary>
+        /// Returns <see cref="iconUri"/> as the relative path that Mobile Wallet Adapter
+        /// expects. An absolute http(s) URL on the same host as <see cref="identityUri"/>
+        /// is turned into its path. An absolute URL on any other host throws, because
+        /// wallets resolve the icon against identityUri and would never load it.
+        /// </summary>
+        public Uri GetRelativeIconUri()
+        {
+            if (string.IsNullOrWhiteSpace(iconUri)) return null;
+            var icon = iconUri.Trim();
+
+            // "//host/path" is a network-path reference: resolved against identityUri,
+            // it points at another host. Browsers read "\" as "/" here too.
+            if (icon.Replace('\\', '/').StartsWith("//", StringComparison.Ordinal))
+                throw OtherHostIcon();
+
+            // Check the scheme too: Mono parses a rooted path like "/favicon.ico"
+            // as an absolute file:// URI.
+            if (Uri.TryCreate(icon, UriKind.Absolute, out var absoluteIcon) &&
+                (absoluteIcon.Scheme == Uri.UriSchemeHttp || absoluteIcon.Scheme == Uri.UriSchemeHttps))
+            {
+                if (!absoluteIcon.PathAndQuery.StartsWith("//", StringComparison.Ordinal) &&
+                    Uri.TryCreate(identityUri, UriKind.Absolute, out var identity) &&
+                    Uri.Compare(absoluteIcon, identity, UriComponents.SchemeAndServer,
+                        UriFormat.SafeUnescaped, StringComparison.OrdinalIgnoreCase) == 0)
+                {
+                    return new Uri(absoluteIcon.PathAndQuery, UriKind.Relative);
+                }
+
+                throw OtherHostIcon();
+            }
+
+            if (!Uri.TryCreate(icon, UriKind.Relative, out var relativeIcon))
+            {
+                throw new ArgumentException(
+                    $"iconUri '{iconUri}' is not a valid relative path, for example \"/favicon.ico\".",
+                    nameof(iconUri));
+            }
+            return relativeIcon;
+        }
+
+        private ArgumentException OtherHostIcon() =>
+            new ArgumentException(
+                $"iconUri '{iconUri}' must be a path relative to identityUri '{identityUri}', " +
+                "for example \"/favicon.ico\". Wallets load the icon from identityUri's host, " +
+                "so host the icon there or set identityUri to the site that serves it.",
+                nameof(iconUri));
     }
     
     
@@ -555,6 +607,12 @@ namespace Solana.Unity.SDK
             var cluster = RPCNameMap[(int)RpcCluster];
             var chain = ChainNameMap[(int)RpcCluster];
 
+            // Resolve the identity, icon and name before opening the wallet, so a bad
+            // value throws here instead of inside the association callback, and all
+            // three come from the same read of the options.
+            var identityUri = new Uri(_walletOptions.identityUri);
+            var iconUri = _walletOptions.GetRelativeIconUri();
+            var name = _walletOptions.name;
             AuthorizationResult authorization = null;
             using (var scenario = await CreateTargetedScenario())
             {
@@ -563,9 +621,9 @@ namespace Solana.Unity.SDK
                     async client =>
                     {
                         authorization = await client.Authorize(
-                            new Uri(_walletOptions.identityUri),
-                            new Uri(_walletOptions.iconUri, UriKind.Relative),
-                            _walletOptions.name, cluster, chain, payload);
+                            identityUri,
+                            iconUri,
+                            name, cluster, chain, payload);
                     }
                 });
                 if (!result.WasSuccessful)
@@ -905,6 +963,9 @@ namespace Solana.Unity.SDK
 internal sealed class AuthorizeOperation
 {
     private readonly SolanaMobileWalletAdapterOptions _opts;
+    private readonly Uri _identityUri;
+    private readonly Uri _iconUri;
+    private readonly string _name;
     private readonly string _cluster;
     private readonly string _chain;
 
@@ -913,6 +974,9 @@ internal sealed class AuthorizeOperation
     public AuthorizeOperation(SolanaMobileWalletAdapterOptions opts, string cluster, string chain = null)
     {
         _opts = opts;
+        _identityUri = new Uri(opts.identityUri);
+        _iconUri = opts.GetRelativeIconUri();
+        _name = opts.name;
         _cluster = cluster;
         _chain = chain;
     }
@@ -924,9 +988,9 @@ internal sealed class AuthorizeOperation
             async client =>
             {
                 Authorization = await client.Authorize(
-                    new Uri(_opts.identityUri),
-                    new Uri(_opts.iconUri, UriKind.Relative),
-                    _opts.name,
+                    _identityUri,
+                    _iconUri,
+                    _name,
                     _cluster,
                     _chain);
             }
@@ -937,6 +1001,9 @@ internal sealed class AuthorizeOperation
 internal sealed class ReauthorizeOperation
 {
     private readonly SolanaMobileWalletAdapterOptions _opts;
+    private readonly Uri _identityUri;
+    private readonly Uri _iconUri;
+    private readonly string _name;
     private readonly string _authToken;
     private readonly string _cluster;
     private readonly string _chain;
@@ -946,6 +1013,9 @@ internal sealed class ReauthorizeOperation
     public ReauthorizeOperation(SolanaMobileWalletAdapterOptions opts, string authToken, string cluster = null, string chain = null)
     {
         _opts = opts;
+        _identityUri = new Uri(opts.identityUri);
+        _iconUri = opts.GetRelativeIconUri();
+        _name = opts.name;
         _authToken = authToken;
         _cluster = cluster;
         _chain = chain;
@@ -958,9 +1028,9 @@ internal sealed class ReauthorizeOperation
             async client =>
             {
                 Authorization = await client.Reauthorize(
-                    new Uri(_opts.identityUri),
-                    new Uri(_opts.iconUri, UriKind.Relative),
-                    _opts.name, _authToken, _cluster, _chain);
+                    _identityUri,
+                    _iconUri,
+                    _name, _authToken, _cluster, _chain);
             }
         };
     }
